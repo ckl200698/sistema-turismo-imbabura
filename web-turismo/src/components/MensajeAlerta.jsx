@@ -1,3 +1,4 @@
+//Muestra mensajes de errores
 function MensajeAlerta({ tipo = "info", texto }) {
   if (!texto) return null;
 

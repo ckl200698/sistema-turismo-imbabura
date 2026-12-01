@@ -38,6 +38,15 @@ export const IMAGENES_TOURS = {
 };
 
 export function obtenerImagenTour(tour) {
+  const urlPersonalizada = tour.imagen_url || tour.imagen;
+
+  if (urlPersonalizada && urlPersonalizada.trim() !== "") {
+    return {
+      src: urlPersonalizada,
+      alt: `Paisaje turístico de ${tour.nombre} en ${tour.canton}`
+    };
+  }
+
   return (
     IMAGENES_TOURS[tour.id] || {
       src: "/img/default.jpg",
