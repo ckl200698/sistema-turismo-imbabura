@@ -1,17 +1,35 @@
 import { useState, useEffect } from "react";
-import { useParams, Link } from "react-router-dom";
+import { useParams, Link, useNavigate } from "react-router-dom";
 import MensajeAlerta from "../components/MensajeAlerta";
 import { obtenerImagenTour } from "../imagenesTours";
+import { supabase } from "../supabaseClient";
 
 const API_URL = "http://localhost:3000";
 
 function DetalleTour() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const [tour, setTour] = useState(null);
   const [cargando, setCargando] = useState(true);
   const [errorApi, setErrorApi] = useState("");
   const [nuevosCupos, setNuevosCupos] = useState("");
   const [alertaCupos, setAlertaCupos] = useState(null);
+  const [sesion, setSesion] = useState(null);
+  const [mostrarEditor, setMostrarEditor] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSesion(session);
+    });
+
+    const {
+      data: { subscription }
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSesion(session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
 
   useEffect(() => {
     const cargarDetalle = async () => {
@@ -39,14 +57,32 @@ function DetalleTour() {
     cargarDetalle();
   }, [id]);
 
+  const abrirEditorCupos = () => {
+    if (!sesion) {
+      navigate("/login");
+      return;
+    }
+    setNuevosCupos(tour.cupos);
+    setAlertaCupos(null);
+    setMostrarEditor(true);
+  };
+
   const actualizarCupos = async (e) => {
     e.preventDefault();
     setAlertaCupos(null);
 
+    if (!sesion) {
+      navigate("/login");
+      return;
+    }
+
     try {
       const respuesta = await fetch(`${API_URL}/tours/${id}`, {
         method: "PATCH",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sesion.access_token}`
+        },
         body: JSON.stringify({ cupos: Number(nuevosCupos) })
       });
 
@@ -57,6 +93,7 @@ function DetalleTour() {
 
       setTour(datos.tour);
       setNuevosCupos("");
+      setMostrarEditor(false);
       setAlertaCupos({
         tipo: "exito",
         texto: "Cupos actualizados correctamente."
@@ -111,7 +148,7 @@ function DetalleTour() {
             {tour.cupos > 0 ? `${tour.cupos} plazas` : "Agotado (0 cupos)"}
           </p>
 
-          <div>
+          <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
             {tour.cupos > 0 ? (
               <Link to={`/reserva/${tour.id}`} className="btn btn-acento">
                 Reservar este tour
@@ -121,54 +158,74 @@ function DetalleTour() {
                 Sin cupos disponibles
               </button>
             )}
-          </div>
 
-          <div
-            className="gestion-cupos"
-            style={{
-              marginTop: "1.5rem",
-              padding: "1rem",
-              border: "1px solid #d9e2ec",
-              borderRadius: "8px",
-              backgroundColor: "#f8fafc"
-            }}
-          >
-            <h2>Gestión de Cupos</h2>
-            <form
-              onSubmit={actualizarCupos}
-              style={{
-                display: "flex",
-                gap: "0.5rem",
-                alignItems: "center",
-                flexWrap: "wrap"
-              }}
-            >
-              <label htmlFor="input-cupos" className="sr-only" hidden>
-                Nueva cantidad de cupos
-              </label>
-              <input
-                id="input-cupos"
-                type="number"
-                min="0"
-                required
-                placeholder="Ej. 20"
-                value={nuevosCupos}
-                onChange={(e) => setNuevosCupos(e.target.value)}
-                style={{ maxWidth: "140px" }}
-              />
-              <button type="submit" className="btn">
-                Actualizar cupos
+            {!mostrarEditor && (
+              <button
+                type="button"
+                className="btn btn-secundario"
+                onClick={abrirEditorCupos}
+              >
+                Editar cupos
               </button>
-            </form>
-            {alertaCupos && (
-              <div style={{ marginTop: "0.75rem" }}>
-                <MensajeAlerta
-                  tipo={alertaCupos.tipo}
-                  texto={alertaCupos.texto}
-                />
-              </div>
             )}
           </div>
+
+          {mostrarEditor && (
+            <div
+              className="gestion-cupos"
+              style={{
+                marginTop: "1.5rem",
+                padding: "1rem",
+                border: "1px solid #d9e2ec",
+                borderRadius: "8px",
+                backgroundColor: "#f8fafc"
+              }}
+            >
+              <h2>Gestión de Cupos</h2>
+              <form
+                onSubmit={actualizarCupos}
+                style={{
+                  display: "flex",
+                  gap: "0.5rem",
+                  alignItems: "center",
+                  flexWrap: "wrap"
+                }}
+              >
+                <label htmlFor="input-cupos" className="sr-only" hidden>
+                  Nueva cantidad de cupos
+                </label>
+                <input
+                  id="input-cupos"
+                  type="number"
+                  min="0"
+                  required
+                  placeholder="Ej. 20"
+                  value={nuevosCupos}
+                  onChange={(e) => setNuevosCupos(e.target.value)}
+                  style={{ maxWidth: "140px" }}
+                />
+                <button type="submit" className="btn">
+                  Actualizar cupos
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secundario"
+                  onClick={() => setMostrarEditor(false)}
+                >
+                  Cancelar
+                </button>
+              </form>
+            </div>
+          )}
+
+          {alertaCupos && (
+            <div style={{ marginTop: "0.75rem" }}>
+              <MensajeAlerta
+                tipo={alertaCupos.tipo}
+                texto={alertaCupos.texto}
+              />
+            </div>
+          )}
         </div>
       </article>
     </section>

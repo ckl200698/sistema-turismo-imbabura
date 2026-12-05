@@ -1,6 +1,31 @@
-import { NavLink, Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { NavLink, Link, useNavigate } from "react-router-dom";
+import { supabase } from "../supabaseClient";
 
 function Encabezado({ titulo = "Turismo Imbabura" }) {
+  const [sesion, setSesion] = useState(null);
+  const navigate = useNavigate();
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      setSesion(session);
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      setSesion(session);
+    });
+
+    return () => subscription.unsubscribe();
+  }, []);
+
+  const manejarCerrarSesion = async () => {
+    await supabase.auth.signOut();
+    setSesion(null);
+    navigate("/tours");
+  };
+
   return (
     <header className="encabezado">
       <div className="encabezado-contenido">
@@ -49,6 +74,32 @@ function Encabezado({ titulo = "Turismo Imbabura" }) {
               >
                 Registrar tour
               </NavLink>
+            </li>
+            <li>
+              {sesion ? (
+                <button
+                  type="button"
+                  onClick={manejarCerrarSesion}
+                  className="nav-link"
+                  style={{
+                    background: "none",
+                    border: "none",
+                    cursor: "pointer",
+                    font: "inherit",
+                  }}
+                >
+                  Cerrar sesión
+                </button>
+              ) : (
+                <NavLink
+                  to="/login"
+                  className={({ isActive }) =>
+                    isActive ? "nav-link activo" : "nav-link"
+                  }
+                >
+                  Iniciar sesión
+                </NavLink>
+              )}
             </li>
           </ul>
         </nav>

@@ -8,6 +8,7 @@ import ReservaTour from "./pages/ReservaTour";
 import NuevoTour from "./pages/NuevoTour";
 import Reservas from "./pages/Reservas";
 import NoEncontrado from "./pages/NoEncontrado";
+import Login from "./pages/Login";
 
 function App() {
   return (
@@ -23,6 +24,7 @@ function App() {
             <Route path="/reservas" element={<Reservas />} />
             <Route path="/nuevo" element={<NuevoTour />} />
             <Route path="*" element={<NoEncontrado />} />
+            <Route path="/login" element={<Login/>} />
           </Routes>
         </main>
         <PiePagina agencia="Agencia Turismo Imbabura" anio={2026} />

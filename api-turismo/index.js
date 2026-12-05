@@ -16,6 +16,38 @@ const supabase = createClient(
   process.env.SUPABASE_KEY
 );
 
+// Middleware para verificar el token JWT enviado desde Supabase Auth
+async function verificarAdmin(req, res, next) {
+  try {
+    const authHeader = req.headers.authorization;
+
+    if (!authHeader || !authHeader.startsWith("Bearer ")) {
+      return res.status(401).json({
+        error: "No autorizado. Inicia sesión como administrador."
+      });
+    }
+
+    const token = authHeader.split(" ")[1];
+    const {
+      data: { user },
+      error
+    } = await supabase.auth.getUser(token);
+
+    if (error || !user) {
+      return res.status(401).json({
+        error: "Token inválido o sesión expirada."
+      });
+    }
+
+    req.user = user;
+    next();
+  } catch (err) {
+    return res.status(401).json({
+      error: "Error al verificar la sesión de administrador."
+    });
+  }
+}
+
 // 1. GET /tours y GET /tours?buscar=texto
 app.get("/tours", async (req, res) => {
   try {
@@ -57,8 +89,8 @@ app.get("/tours/:id", async (req, res) => {
   }
 });
 
-// 3. POST /tours
-app.post("/tours", async (req, res) => {
+// 3. POST /tours (Protegido con token de administrador)
+app.post("/tours", verificarAdmin, async (req, res) => {
   try {
     const { nombre, canton, tipo, precio, cupos, descripcion, imagen_url } = req.body;
 
@@ -101,8 +133,8 @@ app.post("/tours", async (req, res) => {
   }
 });
 
-// PATCH /tours/:id - Actualizar cupos disponibles de un tour (CU-11)
-app.patch("/tours/:id", async (req, res) => {
+// PATCH /tours/:id - Actualizar cupos disponibles de un tour (CU-11 - Protegido con token)
+app.patch("/tours/:id", verificarAdmin, async (req, res) => {
   const { id } = req.params;
   const { cupos } = req.body;
 

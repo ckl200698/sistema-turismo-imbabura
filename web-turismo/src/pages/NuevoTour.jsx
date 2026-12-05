@@ -1,9 +1,15 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import MensajeAlerta from "../components/MensajeAlerta";
+import { supabase } from "../supabaseClient";
 
 const API_URL = "http://localhost:3000";
 
 function NuevoTour() {
+  const navigate = useNavigate();
+  const [sesion, setSesion] = useState(null);
+  const [verificandoSesion, setVerificandoSesion] = useState(true);
+
   const [nombre, setNombre] = useState("");
   const [canton, setCanton] = useState("");
   const [tipo, setTipo] = useState("lago");
@@ -15,6 +21,29 @@ function NuevoTour() {
   const [errores, setErrores] = useState({});
   const [mensajeResultado, setMensajeResultado] = useState(null);
   const [enviando, setEnviando] = useState(false);
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data: { session } }) => {
+      if (!session) {
+        navigate("/login");
+      } else {
+        setSesion(session);
+        setVerificandoSesion(false);
+      }
+    });
+
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!session) {
+        navigate("/login");
+      } else {
+        setSesion(session);
+      }
+    });
+
+    return () => subscription.unsubscribe();
+  }, [navigate]);
 
   const validar = () => {
     const nuevosErrores = {};
@@ -39,13 +68,21 @@ function NuevoTour() {
     e.preventDefault();
     setMensajeResultado(null);
 
+    if (!sesion) {
+      navigate("/login");
+      return;
+    }
+
     if (!validar()) return;
 
     setEnviando(true);
     try {
       const res = await fetch(`${API_URL}/tours`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${sesion.access_token}`,
+        },
         body: JSON.stringify({
           nombre: nombre.trim(),
           canton: canton.trim(),
@@ -89,6 +126,10 @@ function NuevoTour() {
       setEnviando(false);
     }
   };
+
+  if (verificandoSesion) {
+    return <MensajeAlerta tipo="info" texto="Verificando sesión..." />;
+  }
 
   return (
     <section>
